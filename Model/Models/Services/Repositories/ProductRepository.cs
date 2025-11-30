@@ -13,9 +13,9 @@ namespace Model.Models.Services.Repositories
 {
     public class ProductRepository : IProductRepository
     {
-        private readonly IdentitySecurityApplicationDbContext _context;
+        private readonly IdentitySecurityApplicationDb _context;
 
-        public ProductRepository(IdentitySecurityApplicationDbContext context)
+        public ProductRepository(IdentitySecurityApplicationDb context)
         {
             _context = context;
         }
