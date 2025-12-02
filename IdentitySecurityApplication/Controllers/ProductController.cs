@@ -17,7 +17,7 @@ namespace IdentitySecurityApplication.Controllers
             _productService = productService;
         }
 
-        // GET: api/products
+        // GET: api/product
         [Authorize(Roles = "Admin, User")]
         [HttpGet]
         public async Task<IActionResult> GetAll()
@@ -30,22 +30,26 @@ namespace IdentitySecurityApplication.Controllers
             return Ok(response.Result);
         }
 
-        // GET: api/products/{id}
+        // GET: api/product/{id}
         [Authorize(Roles = "Admin, User")]
-        [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(GetByIdProductDto getByIdProductDto)
+        [HttpGet("{id:guid}")]
+        public async Task<IActionResult> GetById(Guid id)
         {
-            var response = await _productService.GetByIdProduct(getByIdProductDto);
 
-            if (!response.IsSuccessful)
+            if (id == Guid.Empty)
+                return BadRequest(new { message = "Product ID is required." });
+
+            var response = await _productService.GetByIdProduct(new GetByIdProductDto { Id = id} );
+
+        if (!response.IsSuccessful)
                 return NotFound(response.Message);
 
             return Ok(response.Result);
         }
 
-        // POST: api/products
+        // POST: api/product
         [Authorize(Roles = "Admin")]
-        [HttpPost("PostProduct")]
+        [HttpPost]
         public async Task<IActionResult> Create(PostProductDto postProductDto)
         {
             var response = await _productService.Post(postProductDto);
@@ -56,11 +60,14 @@ namespace IdentitySecurityApplication.Controllers
             return Ok("Product created successfully.");
         }
 
-        // PUT: api/products
+        // PUT: api/product
         [Authorize(Roles = "Admin")]
-        [HttpPut]
-        public async Task<IActionResult> Update(PutProductDto putProductDto)
+        [HttpPut("{id:guid}")]
+        public async Task<IActionResult> Update(Guid id, [FromBody]PutProductDto putProductDto)
         {
+            if (id == Guid.Empty || id != putProductDto.Id)
+                return BadRequest(new { message = "Product ID is required and must match." });
+
             var response = await _productService.Put(putProductDto);
 
             if (!response.IsSuccessful)
@@ -69,12 +76,15 @@ namespace IdentitySecurityApplication.Controllers
             return Ok("Product updated successfully.");
         }
 
-        // DELETE: api/products/{id}
+        // DELETE: api/product/{id}
         [Authorize(Roles = "Admin")]
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(DeleteProductDto deleteProductDto)
+        [HttpDelete("{id:guid}")]
+        public async Task<IActionResult> Delete(Guid id)
         {
-            var response = await _productService.Delete(deleteProductDto);
+            if (id == Guid.Empty)
+                return BadRequest(new { message = "Product ID is required." });
+
+            var response = await _productService.Delete(new DeleteProductDto { Id = id });
 
             if (!response.IsSuccessful)
                 return BadRequest(response.Message);

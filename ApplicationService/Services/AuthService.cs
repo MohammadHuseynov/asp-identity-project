@@ -52,15 +52,14 @@ public class AuthService : IAuthService
             if (!result.Succeeded)
                 throw new Exception(string.Join(", ", result.Errors.Select(e => e.Description)));
 
-            // 2. Assign Default Role "User"
-            // (Make sure you create the "User" role in SQL first!)
+            // 2. Assign "User" Role (This saves to AspNetUserRoles table)
             if (await _roleManager.RoleExistsAsync("User"))
             {
                 await _userManager.AddToRoleAsync(user, "User");
             }
             else
             {
-                throw new Exception("Role 'User' does not exist in the database.");
+                throw new Exception("Role 'User' does not exist in the database. Please run SQL Insert.");
             }
 
             // 3. Create Person
@@ -69,7 +68,7 @@ public class AuthService : IAuthService
                 Id = Guid.NewGuid(),
                 FirstName = dto.FirstName,
                 LastName = dto.LastName,
-                
+
 
             };
             await _personRepository.Insert(person);
@@ -79,7 +78,7 @@ public class AuthService : IAuthService
             await transaction.CommitAsync();
 
             // 5. Return Token
-            return GenerateJwtToken(user);
+            return await GenerateJwtToken(user);
         }
         catch
         {
@@ -102,13 +101,14 @@ public class AuthService : IAuthService
         if (!isPasswordValid) return null;
 
         // C. Generate Token
-        return GenerateJwtToken(user);
+        return await GenerateJwtToken(user);
     }
+
 
     // ==========================================================
     // 3. HELPER: Generate JWT String
     // ==========================================================
-    private TokenDto GenerateJwtToken(ApplicationUser user)
+    private async Task<TokenDto> GenerateJwtToken(ApplicationUser user)
     {
         // A. Create Claims (The data inside the token)
         var claims = new List<Claim>
@@ -118,14 +118,23 @@ public class AuthService : IAuthService
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()) // Token ID
         };
 
-        // B. Get Key from appsettings.json
-        var keyString = _config["Jwt:Kay"];
+        // B. FETCH ROLES (Crucial Step!)
+        var userRoles = await _userManager.GetRolesAsync(user);
+
+        foreach (var role in userRoles)
+        {
+            // This puts "role": "User" inside the Token payload
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        }
+
+        // C. Get Key from appsettings.json
+        var keyString = _config["Jwt:Key"];
         if (string.IsNullOrEmpty(keyString)) throw new Exception("JWT Key is missing in config");
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(keyString));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        // C. Create the Token Object
+        // D. Create the Token Object
         var token = new JwtSecurityToken(
             issuer: _config["Jwt:Issuer"],
             audience: _config["Jwt:Audience"],
@@ -134,7 +143,7 @@ public class AuthService : IAuthService
             signingCredentials: creds
         );
 
-        // D. Write Token to String
+        // E. Write Token to String
         var tokenString = new JwtSecurityTokenHandler().WriteToken(token);
 
         return new TokenDto(tokenString);
